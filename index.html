@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>在庫検索 | 太陽プリント</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:         #f4f5f7;
+    --surface:    #ffffff;
+    --border:     #dde1e6;
+    --ink:        #1b232c;
+    --muted:      #5f6b76;
+    --accent:     #2c4a63;
+    --accent-d:   #21384c;
+    --accent-soft:#e8edf1;
+    --pending-text:#8b9598;
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0;
+    background:var(--bg);
+    font-family:'Noto Sans JP', sans-serif;
+    color:var(--ink);
+    padding:0 0 60px;
+  }
+  header{ background:var(--accent); padding:20px 24px 0; }
+  .brand{ font-size:12px; font-weight:700; letter-spacing:.1em; color:#cfe9ea; margin:0 0 4px; }
+  h1{ margin:0 0 16px; font-size:22px; font-weight:900; color:#ffffff; }
+  .last-updated-badge{
+    font-size:12px; font-weight:700; color:#cfe9ea; letter-spacing:0;
+    vertical-align:middle; margin-left:4px;
+  }
+
+  /* タブ */
+  .tabs{ display:flex; gap:4px; }
+  .tab-btn{
+    flex:1; border:none; background:rgba(255,255,255,.15); color:#dff0f1;
+    font-weight:700; font-size:14px; padding:12px 10px; cursor:pointer;
+    font-family:inherit; border-radius:6px 6px 0 0;
+  }
+  .tab-btn.active{ background:var(--bg); color:var(--accent); }
+
+  main{ max-width:820px; margin:0 auto; padding:24px 18px 0; }
+
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  .panel{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:22px;
+    margin-bottom:20px;
+  }
+  .panel-title{ font-weight:700; font-size:15px; margin:0 0 16px; color:var(--ink); }
+
+  .form-row{ margin-bottom:16px; }
+  .form-row:last-of-type{ margin-bottom:0; }
+  .form-label{ font-size:13px; font-weight:700; color:var(--muted); margin-bottom:8px; display:block; }
+
+  input[type=text]{
+    width:100%; border:1.5px solid var(--border); background:var(--bg);
+    padding:12px 12px; font-size:15px; font-family:inherit; color:var(--ink);
+    border-radius:6px;
+  }
+  input:focus, button:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+
+  .chip-input-row{ display:flex; gap:10px; }
+  .chip-input-row input{ flex:1; }
+  .chip-add{
+    flex:0 0 auto; border:1.5px solid var(--accent); background:var(--accent-soft); color:var(--accent);
+    font-weight:700; padding:0 20px; border-radius:6px; cursor:pointer; font-size:15px; min-height:48px;
+  }
+  .chips{ display:flex; flex-wrap:wrap; gap:9px; margin-top:12px; }
+  .chip{
+    display:inline-flex; align-items:center; gap:8px;
+    background:var(--accent-soft); color:var(--accent); border:1.5px solid var(--accent);
+    font-weight:700; font-size:14px; padding:7px 7px 7px 13px; border-radius:4px;
+  }
+  .chip button{
+    border:none; background:var(--accent); color:#fff; width:20px; height:20px; border-radius:50%;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:12px; padding:0;
+  }
+
+  .size-grid{ display:flex; flex-wrap:wrap; gap:9px; }
+
+  .supplier-check-grid{ display:flex; flex-wrap:wrap; gap:8px; }
+  .supplier-check{
+    display:inline-flex; align-items:center; gap:7px;
+    border:1.5px solid var(--border); background:var(--bg);
+    padding:8px 14px; border-radius:4px; cursor:pointer; font-size:14px; font-weight:700;
+  }
+  .supplier-check input{ width:auto; accent-color:var(--accent); }
+  .supplier-check.checked{ border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+  .size-toggle{
+    border:1.5px solid var(--border); background:var(--bg); padding:11px 18px; border-radius:6px;
+    font-weight:700; font-size:15px; color:var(--ink); cursor:pointer; font-family:inherit;
+  }
+  .size-toggle.active{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .size-custom-row{ display:flex; gap:8px; margin-top:10px; }
+  .size-custom-row input{ flex:1; }
+
+  .btn{
+    width:100%; border:none; background:var(--accent); color:#fff;
+    font-weight:700; font-size:16px; padding:15px; border-radius:6px; cursor:pointer;
+    font-family:inherit;
+  }
+  .btn:active{ background:var(--accent-d); }
+  .btn:disabled{ opacity:.4; cursor:not-allowed; }
+
+  #loadingWrap{ display:none; align-items:center; gap:12px; padding:16px 4px; }
+  #importLoadingWrap{ display:none; align-items:center; gap:12px; padding:14px 4px 0; }
+  .loader-dot{
+    width:18px; height:18px; border:3px solid var(--border); border-top-color:var(--accent);
+    border-radius:50%; animation:spin .8s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .loading-text{ font-weight:500; font-size:14px; color:var(--muted); }
+
+  #resultsSection{ display:none; }
+  .result-meta{ font-size:12.5px; color:var(--muted); margin-bottom:14px; }
+
+  .supplier-block{ margin-bottom:20px; }
+  .supplier-block:last-child{ margin-bottom:0; }
+  .supplier-title{
+    font-size:13px; font-weight:800; color:var(--accent); text-transform:uppercase; letter-spacing:.06em;
+    margin-bottom:10px;
+  }
+  .product-name{
+    font-size:13.5px; color:var(--ink); font-weight:500; margin:-4px 0 12px;
+  }
+
+  .product-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:6px;
+    overflow:hidden; margin-bottom:14px;
+  }
+  .product-card:last-child{ margin-bottom:0; }
+  .product-head{
+    padding:14px 16px 10px;
+  }
+  .product-code{ font-size:13px; font-weight:700; color:var(--muted); }
+  .product-color{ font-size:17px; font-weight:900; color:var(--ink); margin-top:2px; }
+
+  .size-table-wrap{ overflow-x:auto; border-top:1px solid var(--border); }
+  table.size-table{ border-collapse:collapse; width:100%; }
+  table.size-table th, table.size-table td{
+    border-right:1px solid var(--border);
+    text-align:center; white-space:nowrap;
+  }
+  table.size-table th:last-child, table.size-table td:last-child{ border-right:none; }
+  table.size-table thead th{
+    background:#6b6f73; color:#fff;
+    font-weight:700; font-size:13.5px; padding:9px 20px;
+  }
+  table.size-table tbody td{
+    padding:14px 20px 6px;
+    font-family:'Roboto Mono', monospace; font-weight:700; font-size:18px; color:var(--ink);
+  }
+  table.size-table tbody td.zero{ color:#b3352a; }
+  table.size-table tbody .restock-row td{
+    padding:0 14px 14px;
+    border-top:none;
+  }
+  .restock-badge{
+    display:inline-block;
+    font-family:'Noto Sans JP', sans-serif; font-weight:700; font-size:11px;
+    color:var(--accent); background:var(--accent-soft);
+    padding:3px 9px; border-radius:10px; white-space:nowrap;
+  }
+  .color-list{
+    font-size:12.5px; color:var(--muted); margin:-4px 0 12px; line-height:1.6;
+  }
+
+  .empty{ text-align:center; color:var(--muted); font-size:15px; padding:26px 0; }
+
+  /* データ管理タブ */
+  .status-grid{ display:flex; flex-direction:column; gap:10px; }
+  .status-row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:11px 14px; border:1px solid var(--border); border-radius:6px;
+    background:var(--bg);
+  }
+  .status-name{ font-weight:700; font-size:14px; }
+  .status-meta{ font-size:12.5px; color:var(--muted); font-family:'Roboto Mono', monospace; }
+  .status-meta.none{ color:#b5aea0; }
+
+  .import-result{ font-size:13px; margin-top:10px; font-weight:700; color:var(--accent); min-height:18px; line-height:1.7; }
+  .import-result.error{ color:#b3352a; }
+  .file-hint{ font-size:12px; color:var(--muted); margin-top:6px; line-height:1.6; }
+
+  .supplier-import-grid{ display:flex; flex-direction:column; gap:14px; }
+  .supplier-import-row{
+    border:1px solid var(--border); border-radius:6px; padding:12px 14px; background:var(--bg);
+  }
+  .supplier-import-row .s-label{
+    font-weight:800; font-size:14px; color:var(--ink); margin-bottom:8px; display:flex; align-items:center; gap:8px;
+  }
+  .supplier-import-row .s-tag{
+    font-family:'Roboto Mono', monospace; font-size:11px; font-weight:700;
+    background:var(--accent); color:#fff; padding:2px 8px; border-radius:6px;
+  }
+  input[type=file]{
+    width:100%; border:1.5px dashed var(--border); background:var(--bg);
+    padding:11px 12px; font-size:14px; font-family:inherit; color:var(--ink); border-radius:6px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <p class="brand">TAIYO PRINT</p>
+  <h1>在庫検索 <span class="last-updated-badge" id="lastUpdatedBadge" style="display:none;"></span></h1>
+  <div class="tabs">
+    <button class="tab-btn active" id="tabSearchBtn">在庫検索</button>
+    <button class="tab-btn" id="tabAdminBtn">データ管理</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ================= 検索ビュー ================= -->
+  <div class="view active" id="viewSearch">
+
+    <div class="panel">
+      <p class="panel-title">検索条件</p>
+
+      <div class="form-row">
+        <label class="form-label" for="itemCode">品番</label>
+        <input type="text" id="itemCode" list="codeCandidates" placeholder="例：00085（入力すると候補が出ます）">
+        <datalist id="codeCandidates"></datalist>
+      </div>
+
+      <div class="form-row">
+        <label class="form-label" for="colorInput" id="colorFieldLabel">カラー(番号・色名／任意・複数可)</label>
+        <div class="chip-input-row">
+          <input type="text" id="colorInput" placeholder="カラーコード（例：001）または色名（例：ホワイト）">
+          <button class="chip-add" id="colorAddBtn">追加</button>
+        </div>
+        <div class="chips" id="colorChips"></div>
+      </div>
+
+      <button class="btn" id="searchBtn">検索する</button>
+      <div id="loadingWrap">
+        <div class="loader-dot"></div>
+        <span class="loading-text">確認しています…</span>
+      </div>
+    </div>
+
+    <div class="panel" id="resultsSection">
+      <p class="panel-title">検索結果</p>
+      <p class="result-meta" id="resultMeta"></p>
+      <div id="resultsWrap"></div>
+    </div>
+
+  </div>
+
+  <!-- ================= データ管理ビュー ================= -->
+  <div class="view" id="viewAdmin">
+
+    <div class="panel">
+      <p class="panel-title">データ更新状況</p>
+      <p class="import-result" id="storageModeText" style="margin-bottom:14px;">接続状況を確認しています…</p>
+      <div class="status-grid" id="statusGrid"></div>
+    </div>
+
+    <div class="panel">
+      <p class="panel-title">在庫CSVを取り込む(まとめて選択→自動判定して一括更新)</p>
+      <input type="file" id="bulkFileInput" accept=".csv,text/csv" multiple>
+      <p class="file-hint">CAB・トムス・LIFEMAX・フェリック・三浦商事のCSVを一度に複数選択(Ctrl/Cmdキーを押しながらクリック、またはまとめてドラッグ&ドロップ)すると、内容から仕入れ先を自動判定してまとめて上書き保存します。</p>
+      <button class="btn" id="importBtn" style="margin-top:14px;">まとめて上書き保存する</button>
+      <div id="importLoadingWrap">
+        <div class="loader-dot"></div>
+        <span class="loading-text" id="importLoadingText">取り込んでいます…</span>
+      </div>
+      <p class="import-result" id="importResult"></p>
+    </div>
+
+  </div>
+
+</main>
+
+<script>
+const SUPPLIERS = ['CAB','TOMS','LIFEMAX','FELIC','MIURA'];
+const SUPPLIER_LABELS = {
+  CAB: 'CAB(United Athle)',
+  TOMS: 'トムス',
+  LIFEMAX: 'LIFEMAX',
+  FELIC: 'フェリック',
+  MIURA: '三浦商事'
+};
+let colors = [];
+
+/* ---------- ストレージ抽象化レイヤー ----------
+   優先順位:
+   1. Claude.ai上(アーティファクト)では window.storage がすでに用意されているのでそれを使う。
+   2. それ以外の環境では、まず同じサイト上の Cloudflare Pages Functions(/api/kv/...)経由で
+      Cloudflare KV への読み書きを試みる。これにより、スマホ・在宅PCなど複数端末で
+      同じデータを共有できる(Cloudflare Pagesとしてデプロイされている場合)。
+   3. Functionsが動いていない場合(このHTMLをただの1枚のファイルとしてローカルで
+      開いた場合など)は、最初のアクセス失敗を検知して自動的にブラウザ内蔵の
+      IndexedDBにフォールバックする(この場合、他の端末とは共有されない)。 */
+
+let STORAGE_MODE = 'unknown'; // 'claude' | 'cloudflare' | 'local' のいずれかが入る(状態表示用)
+
+/* ---------- 共有アクセス用パスコード ----------
+   Cloudflare Pages側で環境変数 APP_PASSCODE を設定している場合、
+   ここで同じ合言葉を一度だけ入力してもらい、この端末に保存しておく。
+   (Cloudflare側で APP_PASSCODE を設定していない場合は、この値が使われないので
+    パスコード入力は求められない) */
+function getStoredPasscode(){
+  try{
+    let code = localStorage.getItem('inventoryAppPasscode');
+    if(code === null){
+      code = window.prompt('共有アクセス用のパスコードが設定されている場合は入力してください(不要な場合は空欄のままOK)') || '';
+      localStorage.setItem('inventoryAppPasscode', code);
+    }
+    return code;
+  }catch(e){
+    return '';
+  }
+}
+
+/* ---------- 端末内保存(IndexedDB)。Functions未検出時や接続できない時のフォールバック ---------- */
+function createIndexedDbStorage(){
+  const DB_NAME = 'inventoryUnifiedDB';
+  const STORE_NAME = 'kv';
+  let dbPromise = null;
+
+  function openDb(){
+    if(dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => { req.result.createObjectStore(STORE_NAME); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return dbPromise;
+  }
+
+  async function get(key){
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(key);
+      req.onsuccess = () => resolve(req.result !== undefined ? { key, value: req.result, shared:false } : null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function set(key, value){
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(value, key);
+      tx.oncomplete = () => resolve({ key, value, shared:false });
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function del(key){
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(key);
+      tx.oncomplete = () => resolve({ key, deleted:true, shared:false });
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function list(prefix){
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).getAllKeys();
+      req.onsuccess = () => {
+        let keys = req.result;
+        if(prefix) keys = keys.filter(k => String(k).startsWith(prefix));
+        resolve({ keys, prefix, shared:false });
+      };
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  return { get, set, delete: del, list };
+}
+
+/* ---------- クラウド共有保存(Cloudflare Pages Functions + KV) ----------
+   同じCloudflare Pagesサイト上の /api/kv/... を叩くだけなので、
+   Firebaseなど外部サービスのアカウントは一切不要。 */
+function createCloudflareKvStorage(){
+  function authHeaders(extra){
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, extra || {});
+    const code = getStoredPasscode();
+    if(code) headers['X-App-Passcode'] = code;
+    return headers;
+  }
+
+  async function get(key){
+    const res = await fetch(`/api/kv/${encodeURIComponent(key)}`, { headers: authHeaders() });
+    if(!res.ok) throw new Error(`KV get failed: ${res.status}`);
+    return res.json();
+  }
+
+  async function set(key, value){
+    const res = await fetch(`/api/kv/${encodeURIComponent(key)}`, {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ value })
+    });
+    if(!res.ok) throw new Error(`KV set failed: ${res.status}`);
+    return res.json();
+  }
+
+  async function del(key){
+    const res = await fetch(`/api/kv/${encodeURIComponent(key)}`, { method: 'DELETE', headers: authHeaders() });
+    if(!res.ok) throw new Error(`KV delete failed: ${res.status}`);
+    return res.json();
+  }
+
+  async function list(prefix){
+    const qs = prefix ? `?prefix=${encodeURIComponent(prefix)}` : '';
+    const res = await fetch(`/api/kv${qs}`, { headers: authHeaders() });
+    if(!res.ok) throw new Error(`KV list failed: ${res.status}`);
+    return res.json();
+  }
+
+  return { get, set, delete: del, list };
+}
+
+/* ---------- Cloudflare KVを優先し、失敗したら自動的にIndexedDBへ切り替える ---------- */
+function createAutoStorage(){
+  const cf = createCloudflareKvStorage();
+  let indexedDbInstance = null;
+  let cfUnavailable = false;
+
+  function fallback(){
+    if(!indexedDbInstance) indexedDbInstance = createIndexedDbStorage();
+    return indexedDbInstance;
+  }
+
+  async function withFallback(cfCall, localCall){
+    if(cfUnavailable) return localCall(fallback());
+    try{
+      const result = await cfCall(cf);
+      STORAGE_MODE = 'cloudflare';
+      return result;
+    }catch(e){
+      console.error('Cloudflare KVへの接続に失敗したため、この端末内の保存(IndexedDB)に切り替えます。', e);
+      cfUnavailable = true;
+      STORAGE_MODE = 'local';
+      updateStorageModeStatus();
+      return localCall(fallback());
+    }
+  }
+
+  return {
+    get:    (key)         => withFallback(s => s.get(key),         s => s.get(key)),
+    set:    (key, value)  => withFallback(s => s.set(key, value),  s => s.set(key, value)),
+    delete: (key)         => withFallback(s => s.delete(key),      s => s.delete(key)),
+    list:   (prefix)      => withFallback(s => s.list(prefix),     s => s.list(prefix))
+  };
+}
+
+const Storage = (() => {
+  if(typeof window !== 'undefined' && window.storage && typeof window.storage.get === 'function'){
+    STORAGE_MODE = 'claude';
+    return window.storage; // Claude.ai環境: そのまま利用
+  }
+  STORAGE_MODE = 'cloudflare'; // 実際に接続できるかは初回アクセス時に確認し、失敗すれば'local'に切り替わる
+  return createAutoStorage();
+})();
+
+/* ---------- 画面上部に、今どこにデータを保存しているか(共有できているか)を表示する ---------- */
+async function updateStorageModeStatus(){
+  const el = document.getElementById('storageModeText');
+  if(!el) return;
+
+  if(STORAGE_MODE === 'claude'){
+    el.textContent = '接続先: Claude.ai の共有ストレージ';
+    el.classList.remove('error');
+    return;
+  }
+
+  if(STORAGE_MODE === 'cloudflare'){
+    el.textContent = '接続先: クラウド共有(Cloudflare KV)— スマホ・他のPCともデータを共有できます';
+    el.classList.remove('error');
+    return;
+  }
+
+  el.textContent = '接続先: この端末内のみ(IndexedDB)— 他の端末とは共有されません。Cloudflare Pages上で開いているかご確認ください';
+  el.classList.add('error');
+}
+
+/* ---------- 見出し「在庫検索」の横に、全仕入れ先の取り込みが揃った最終更新日時を表示する ----------
+   データ管理はまとめてアップロードする運用のため、5社すべてにデータがある場合にのみ、
+   その中で一番新しい取り込み日時を表示する(1社でも未取り込みなら何も表示しない)。 */
+async function updateLastUpdatedBadge(){
+  const badge = document.getElementById('lastUpdatedBadge');
+  if(!badge) return;
+
+  try{
+    let latest = null;
+    let allPresent = true;
+
+    for(const s of SUPPLIERS){
+      const r = await Storage.get(`csvdata:${s}`, true);
+      if(!r){ allPresent = false; break; }
+      const data = JSON.parse(r.value);
+      const t = new Date(data.importedAt).getTime();
+      if(!isNaN(t) && (latest === null || t > latest)) latest = t;
+    }
+
+    if(allPresent && latest !== null){
+      const d = new Date(latest);
+      const dateStr = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+      badge.textContent = `(全仕入れ先 更新済み: ${dateStr})`;
+      badge.style.display = '';
+    } else {
+      badge.textContent = '';
+      badge.style.display = 'none';
+    }
+  }catch(e){
+    console.error(e);
+    badge.textContent = '';
+    badge.style.display = 'none';
+  }
+}
+
+/* ---------- タブ切り替え ---------- */
+const tabSearchBtn = document.getElementById('tabSearchBtn');
+const tabAdminBtn = document.getElementById('tabAdminBtn');
+const viewSearch = document.getElementById('viewSearch');
+const viewAdmin = document.getElementById('viewAdmin');
+
+tabSearchBtn.addEventListener('click', () => {
+  tabSearchBtn.classList.add('active');
+  tabAdminBtn.classList.remove('active');
+  viewSearch.classList.add('active');
+  viewAdmin.classList.remove('active');
+});
+tabAdminBtn.addEventListener('click', () => {
+  tabAdminBtn.classList.add('active');
+  tabSearchBtn.classList.remove('active');
+  viewAdmin.classList.add('active');
+  viewSearch.classList.remove('active');
+  loadStatus();
+});
+
+/* ---------- カラー チップ ---------- */
+const colorInput = document.getElementById('colorInput');
+document.getElementById('colorAddBtn').addEventListener('click', addColor);
+colorInput.addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); addColor(); } });
+function addColor(){
+  const v = cleanStr(colorInput.value);
+  if(!v || colors.includes(v)) { colorInput.value=''; return; }
+  colors.push(v);
+  renderColorChips();
+  colorInput.value = '';
+}
+function renderColorChips(){
+  const wrap = document.getElementById('colorChips');
+  wrap.innerHTML = colors.map(c => `<span class="chip">${c}<button data-c="${c}">×</button></span>`).join('');
+  wrap.querySelectorAll('button').forEach(b => {
+    b.addEventListener('click', () => { colors = colors.filter(c => c !== b.dataset.c); renderColorChips(); });
+  });
+}
+
+/* ---------- CSVパース(区切り文字を自動判定) ---------- */
+/* ---------- 見えない特殊文字を除去する共通ヘルパー ---------- */
+function cleanStr(s){
+  if(s === undefined || s === null) return '';
+  let v = String(s)
+    .replace(/^\uFEFF/, '')            // 先頭のBOM
+    .replace(/[\u200B-\u200D\uFEFF]/g, '') // ゼロ幅文字
+    .replace(/\u3000/g, ' ')           // 全角スペース→半角
+    .trim();
+  // Excelの ="123" のような形式をそのまま値として展開
+  const m = v.match(/^="(.*)"$/);
+  if(m) v = m[1];
+  // 途中に紛れ込んだものも含め、引用符はすべて除去
+  // (半角" のほか、全角＂やスマート引用符""も念のため対象にする)
+  v = v.replace(/["＂""]/g, '').trim();
+  return v;
+}
+
+/* ---------- 数値項目(在庫数・入荷予定数など)から桁区切りカンマを除去 ---------- */
+function cleanNumericStr(s){
+  return cleanStr(s).replace(/,/g, '');
+}
+
+/* ---------- 全角・半角のゆれを統一(比較専用。表示にはcleanStrの値を使う) ---------- */
+function normalizeForCompare(s){
+  return cleanStr(s).normalize('NFKC').toLowerCase();
+}
+
+/* ---------- クォートを考慮した正しい1行分割(カンマ区切りの数字を誤分割しない) ---------- */
+function splitCsvLine(line, delimiter){
+  const result = [];
+  let cur = '';
+  let inQuotes = false;
+  for(let i=0; i<line.length; i++){
+    const ch = line[i];
+    if(ch === '"'){
+      if(inQuotes && line[i+1] === '"'){ cur += '"'; i++; }
+      else{ inQuotes = !inQuotes; }
+    } else if(ch === delimiter && !inQuotes){
+      result.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  result.push(cur);
+  return result;
+}
+
+/* ---------- 区切り文字を、複数行の列数が安定する方を選んで判定 ---------- */
+function detectDelimiter(lines){
+  const candidates = ['\t', ','];
+  const sample = lines.slice(0, Math.min(6, lines.length));
+  let best = { delimiter: ',', score: -1 };
+  for(const d of candidates){
+    const headerCols = splitCsvLine(sample[0], d).length;
+    if(headerCols <= 1) continue; // ほとんど分割できていない区切り文字は除外
+    let matchCount = 0;
+    for(const line of sample){
+      if(splitCsvLine(line, d).length === headerCols) matchCount++;
+    }
+    const score = matchCount * 1000 + headerCols; // 列数が安定している方を優先、次に列数が多い方
+    if(score > best.score){ best = { delimiter: d, score }; }
+  }
+  return best.delimiter;
+}
+
+/* ---------- 桁区切りカンマが入りうる数値項目の見出し名 ----------
+   このいずれかの見出しの位置で列数が1つ多い場合に限り、
+   「直後の列がちょうど3桁の数字」なら桁区切りカンマの続きとみなして結合する。
+   (見出し名に基づかずに機械的に探すと、サイズコード等たまたま3桁の
+    数字が並ぶ箇所を誤って結合してしまうことがあったための対策) */
+const QUANTITY_HEADERS = ['在庫数', '出荷可能在庫数', '現在庫', '入荷予定数', '入荷予定数合計', '予定数1'];
+
+/* ---------- 列数が想定より多い場合、桁区切りカンマで誤分割された数字を結合し直す ----------
+   header配列と実際の列(cols)を先頭から順に対応づけていき、
+   「在庫数」などカンマが入りうる項目のところでだけ、超過分の吸収を試みる。
+   これにより、無関係な列(サイズコードなど)がたまたま3桁の数字であっても
+   誤って結合されることがなくなる。 */
+function reconcileColumns(cols, header){
+  const result = [];
+  let ci = 0;
+  let remainingExtra = cols.length - header.length;
+
+  for(let hi=0; hi<header.length; hi++){
+    let value = cols[ci] !== undefined ? cols[ci] : '';
+    ci++;
+
+    if(QUANTITY_HEADERS.includes(header[hi])){
+      // 続く列が「ちょうど3桁の数字」である限り、桁区切りカンマの続きとみなして結合する
+      while(remainingExtra > 0 && ci < cols.length &&
+            /\d$/.test(value.trim()) && /^\d{3}$/.test((cols[ci] || '').trim())){
+        value = value + ',' + cols[ci];
+        ci++;
+        remainingExtra--;
+      }
+    }
+    result.push(value);
+  }
+
+  // 万一まだ余っている場合(想定外のケース)は、データを失わないよう末尾にそのまま連結しておく
+  if(ci < cols.length){
+    result[result.length - 1] += ',' + cols.slice(ci).join(',');
+  }
+  return result;
+}
+
+function parseCsv(text){
+  text = text.replace(/^\uFEFF/, ''); // ファイル先頭のBOMを除去
+  const lines = text.replace(/\r/g,'').split('\n').filter(l => l.trim().length > 0);
+  if(lines.length === 0) return [];
+
+  const delimiter = detectDelimiter(lines);
+
+  const header = splitCsvLine(lines[0], delimiter).map(h => cleanStr(h));
+  const rows = [];
+  for(let i=1; i<lines.length; i++){
+    let cols = splitCsvLine(lines[i], delimiter);
+    if(cols.length > header.length){
+      cols = reconcileColumns(cols, header);
+    }
+    const obj = {};
+    header.forEach((h, idx) => { obj[h] = cleanStr(cols[idx] !== undefined ? cols[idx] : ''); });
+    rows.push(obj);
+  }
+  return rows;
+}
+
+/* ---------- 仕入れ先ごとの列名ゆれを共通スキーマに変換 ----------
+   CAB   : 商品コード,商品名,カラーコード,カラー名,サイズコード,サイズ名,在庫数,入荷予定日,入荷予定数,上代,JANコード,作成日時
+   FELIC : JANコード,商品コード,色NO,色名,商品名,サイズ,出荷可能在庫数,入荷予定数合計,入荷予定日1,予定数1
+   LIFEMAX: 品番,品名,色番,色名,サイズ,在庫数,入荷予定日,入荷予定数,上代,JANコード,作成日
+   MIURA : 商品コード,カラー名,サイズ名,現在庫,SKUコード（商品名・入荷予定情報なし）
+   TOMS  : メーカーコード,商品コード,商品名,カラーコード,カラー名,サイズコード,サイズ名,補番,在庫数,JANコード（入荷予定情報なし）
+*/
+function normalizeRows(rows){
+  const pick = (obj, keys) => {
+    for(const k of keys){
+      if(obj[k] !== undefined && obj[k] !== '') return obj[k];
+    }
+    return '';
+  };
+  return rows.map(r => ({
+    '商品コード':     cleanStr(pick(r, ['商品コード', '品番'])),
+    '商品名':         cleanStr(pick(r, ['商品名', '品名'])),
+    'カラーコード':   cleanStr(pick(r, ['カラーコード', '色NO', '色番'])),
+    'カラー名':       cleanStr(pick(r, ['カラー名', '色名'])),
+    'サイズ名':       cleanStr(pick(r, ['サイズ名', 'サイズ'])),
+    '在庫数':       cleanNumericStr(pick(r, ['在庫数', '出荷可能在庫数', '現在庫'])),
+    '入荷予定数':   cleanNumericStr(pick(r, ['入荷予定数', '入荷予定数合計', '予定数1'])),
+    '入荷予定日':   cleanStr(pick(r, ['入荷予定日', '入荷予定日1']))
+  })).filter(r => r['商品コード']);
+}
+
+/* ---------- 文字コード自動判定つきファイル読み込み ---------- */
+async function decodeCsvFile(file){
+  const buf = await file.arrayBuffer();
+  let text = new TextDecoder('utf-8', { fatal:false }).decode(buf);
+  if(text.includes('\uFFFD')){
+    try{
+      text = new TextDecoder('shift_jis', { fatal:false }).decode(buf);
+    }catch(e){ /* ブラウザがshift_jis未対応の場合はutf-8のまま */ }
+  }
+  return text;
+}
+
+
+/* ---------- 仕入れ先ごとの想定される列名一覧(自動判定用) ---------- */
+const SUPPLIER_SCHEMAS = {
+  CAB:     ['商品コード','商品名','カラーコード','カラー名','サイズコード','サイズ名','在庫数','入荷予定日','入荷予定数','上代','JANコード','作成日時'],
+  TOMS:    ['メーカーコード','商品コード','商品名','カラーコード','カラー名','サイズコード','サイズ名','補番','在庫数','JANコード'],
+  LIFEMAX: ['品番','品名','色番','色名','サイズ','在庫数','入荷予定日','入荷予定数','上代','JANコード','作成日'],
+  FELIC:   ['JANコード','商品コード','色NO','色名','商品名','サイズ','出荷可能在庫数','入荷予定数合計','入荷予定日1','予定数1'],
+  MIURA:   ['商品コード','カラー名','サイズ名','現在庫','SKUコード']
+};
+
+/* ---------- CSVの見出し行から、どの仕入れ先のファイルかを自動判定する ----------
+   各仕入れ先の想定列名との一致率を比較し、最も一致率が高いものを採用する。
+   一致率が低すぎる場合や、1位・2位の差が僅かで判定が怪しい場合は
+   誤って別の仕入れ先として取り込まれないよう、判定不能(null)として扱う。 */
+function detectSupplier(header){
+  const headerSet = new Set(header.map(h => cleanStr(h)));
+  const scores = Object.entries(SUPPLIER_SCHEMAS).map(([supplier, schema]) => {
+    const overlap = schema.filter(col => headerSet.has(col)).length;
+    return [supplier, overlap / schema.length];
+  }).sort((a, b) => b[1] - a[1]);
+
+  const [bestSupplier, bestScore] = scores[0];
+  const secondScore = scores[1] ? scores[1][1] : 0;
+
+  if(bestScore < 0.5) return null;                          // 半分未満しか一致しない場合は判定不能
+  if(bestScore < 1 && bestScore - secondScore < 0.15) return null; // 僅差の場合は誤判定防止のため判定不能扱い
+  return bestSupplier;
+}
+
+/* ---------- 取り込み(複数ファイルをまとめて選択→内容から仕入れ先を自動判定して一括上書き保存) ---------- */
+document.getElementById('importBtn').addEventListener('click', async () => {
+  const resultEl = document.getElementById('importResult');
+  const fileInput = document.getElementById('bulkFileInput');
+  const importBtn = document.getElementById('importBtn');
+  const loadingWrap = document.getElementById('importLoadingWrap');
+  const loadingText = document.getElementById('importLoadingText');
+  const files = [...(fileInput.files || [])];
+
+  if(files.length === 0){
+    resultEl.classList.add('error');
+    resultEl.textContent = 'ファイルが選択されていません';
+    return;
+  }
+
+  importBtn.disabled = true;
+  resultEl.classList.remove('error');
+  resultEl.innerHTML = '';
+  loadingWrap.style.display = 'flex';
+
+  const results = [];
+  let hasError = false;
+
+  for(let i = 0; i < files.length; i++){
+    const file = files[i];
+    loadingText.textContent = `取り込んでいます…(${i + 1}/${files.length}件目: ${file.name})`;
+
+    try{
+      const raw = await decodeCsvFile(file);
+      const lines = raw.replace(/\r/g, '').split('\n').filter(l => l.trim().length > 0);
+      if(lines.length === 0){
+        results.push(`${file.name}: 中身が読み取れませんでした`);
+        hasError = true;
+        continue;
+      }
+
+      const delimiter = detectDelimiter(lines);
+      const header = splitCsvLine(lines[0], delimiter).map(h => cleanStr(h));
+      const supplier = detectSupplier(header);
+
+      if(!supplier){
+        results.push(`${file.name}: 仕入れ先を自動判定できませんでした(ファイルの形式をご確認ください)`);
+        hasError = true;
+        continue;
+      }
+
+      const rows = normalizeRows(parseCsv(raw));
+      if(rows.length === 0){
+        results.push(`${SUPPLIER_LABELS[supplier] || supplier}(${file.name}): 中身が読み取れませんでした`);
+        hasError = true;
+        continue;
+      }
+
+      const payload = {
+        rows,
+        importedAt: new Date().toISOString(),
+        rowCount: rows.length
+      };
+      const key = `csvdata:${supplier}`;
+      const saveResult = await Storage.set(key, JSON.stringify(payload), true);
+      if(saveResult){
+        results.push(`${SUPPLIER_LABELS[supplier] || supplier}(${file.name}): 更新しました(${rows.length}件)`);
+      } else {
+        results.push(`${SUPPLIER_LABELS[supplier] || supplier}(${file.name}): 保存に失敗しました`);
+        hasError = true;
+      }
+    }catch(err){
+      console.error(err);
+      results.push(`${file.name}: 読み込みエラー`);
+      hasError = true;
+    }
+
+    // 1ファイル処理し終えるごとに結果を随時反映(処理の進み具合が見えるように)
+    resultEl.innerHTML = results.join('<br>');
+  }
+
+  loadingWrap.style.display = 'none';
+  importBtn.disabled = false;
+  resultEl.classList.toggle('error', hasError);
+  resultEl.innerHTML = results.join('<br>');
+  fileInput.value = '';
+  loadStatus();
+  loadCodeCandidates();
+  updateLastUpdatedBadge();
+});
+
+/* ---------- データ更新状況の表示 ---------- */
+async function loadStatus(){
+  const grid = document.getElementById('statusGrid');
+  grid.innerHTML = SUPPLIERS.map(s => `
+    <div class="status-row" data-s="${s}">
+      <span class="status-name">${s}</span>
+      <span class="status-meta none">未取り込み</span>
+    </div>`).join('');
+
+  for(const s of SUPPLIERS){
+    try{
+      const r = await Storage.get(`csvdata:${s}`, true);
+      if(r){
+        const data = JSON.parse(r.value);
+        const d = new Date(data.importedAt);
+        const dateStr = `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+        const row = grid.querySelector(`[data-s="${s}"] .status-meta`);
+        if(row){
+          row.textContent = `最終更新 ${dateStr} ・ ${data.rowCount}件`;
+          row.classList.remove('none');
+        }
+      }
+    }catch(e){ /* 未取り込みのまま */ }
+  }
+}
+
+/* ---------- 品番候補 ---------- */
+async function loadCodeCandidates(){
+  const codes = new Set();
+  for(const s of SUPPLIERS){
+    try{
+      const r = await Storage.get(`csvdata:${s}`, true);
+      if(r){
+        const data = JSON.parse(r.value);
+        data.rows.forEach(row => {
+          const code = row['商品コード'];
+          if(code) codes.add(code);
+        });
+      }
+    }catch(e){ /* skip */ }
+  }
+  document.getElementById('codeCandidates').innerHTML =
+    [...codes].map(c => `<option value="${c}">`).join('');
+}
+
+function cellStatus(stock){
+  if(stock === null || stock === undefined || stock === '') return 'pending';
+  const n = Number(stock);
+  if(isNaN(n)) return 'pending';
+  return n <= 0 ? 'out' : 'ok';
+}
+
+/* ---------- 検索 ---------- */
+document.getElementById('searchBtn').addEventListener('click', async () => {
+  const code = cleanStr(document.getElementById('itemCode').value);
+  if(!code){ document.getElementById('itemCode').focus(); return; }
+
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('loadingWrap').style.display = 'flex';
+
+  const codeMatches = (rowCode) => {
+    if(rowCode === code) return true;
+    if(normalizeForCompare(rowCode) === normalizeForCompare(code)) return true;
+    // 先頭ゼロの有無などの表記ゆれを許容(両方とも数値として解釈できる場合のみ)
+    if(rowCode !== '' && !isNaN(rowCode) && !isNaN(code)){
+      return Number(rowCode) === Number(code);
+    }
+    return false;
+  };
+
+  // カラー名は全角半角・大文字小文字・前後の表記ゆれを許容し、部分一致でも拾う
+  const colorNameMatches = (rowVal, filterVal) => {
+    const a = normalizeForCompare(rowVal);
+    const b = normalizeForCompare(filterVal);
+    if(!a || !b) return false;
+    return a === b || a.includes(b) || b.includes(a);
+  };
+
+  // カラーコードは「番号」として厳密に一致するかだけを見る(前ゼロの有無だけは許容)。
+  // 部分一致(includes)にしてしまうと、たとえば「01」で検索したときに
+  // 「010」や「201」など無関係なコードまで一致してしまい、確実に絞り込めないため。
+  const colorCodeMatches = (rowVal, filterVal) => {
+    const a = normalizeForCompare(rowVal);
+    const b = normalizeForCompare(filterVal);
+    if(!a || !b) return false;
+    if(a === b) return true;
+    if(!isNaN(a) && !isNaN(b)){
+      return Number(a) === Number(b);
+    }
+    return false;
+  };
+
+  const bySupplier = {};
+  for(const s of SUPPLIERS){
+    try{
+      const r = await Storage.get(`csvdata:${s}`, true);
+      if(!r) continue;
+      const data = JSON.parse(r.value);
+      let matched = data.rows.filter(row => codeMatches(row['商品コード']));
+      if(colors.length){
+        matched = matched.filter(row => colors.some(c => colorNameMatches(row['カラー名'], c) || colorCodeMatches(row['カラーコード'], c)));
+      }
+      if(matched.length){
+        bySupplier[s] = { rows: matched, importedAt: data.importedAt };
+      }
+    }catch(e){ /* skip */ }
+  }
+
+  await new Promise(res => setTimeout(res, 250));
+  document.getElementById('loadingWrap').style.display = 'none';
+  document.getElementById('resultsSection').style.display = 'block';
+  renderResults(code, bySupplier);
+});
+
+function formatNumber(v){
+  if(v === '' || v === null || v === undefined) return '-';
+  // 引用符など数字・カンマ・マイナス以外の文字が万一残っていても表示に出さないための保険
+  const cleaned = String(v).replace(/["＂""]/g, '').replace(/,/g, '').trim();
+  if(cleaned === '') return '-';
+  const n = Number(cleaned);
+  if(isNaN(n)) return cleaned;
+  return n.toLocaleString('en-US');
+}
+
+/* ---------- サイズの表示順：キッズ→レディース→メンズ／その他、小さい順 ---------- */
+function sizeCategoryRank(sz){
+  const s = normalizeForCompare(sz);
+  if(/(キッズ|kids|ジュニア|jr|子供)/.test(s)) return 0;
+  if(/(レディース|ladies|women|婦人|レディス)/.test(s)) return 1;
+  return 2; // メンズ・共通・その他
+}
+const LETTER_SIZE_ORDER = {
+  '2xs':1,'xxs':1,'xs':2,'s':3,'m':4,'l':5,'ll':6,'xl':7,
+  '2l':8,'xxl':8,'2xl':8,'3l':9,'xxxl':9,'3xl':9,'4l':10,'4xl':10,'5l':11,'5xl':11
+};
+function sizeWithinRank(sz){
+  const s = normalizeForCompare(sz).replace(/[^0-9a-z]/g, '');
+  const numMatch = s.match(/^(\d+)/);
+  if(numMatch && /^\d+$/.test(s)) return parseInt(numMatch[1], 10); // キッズの数字サイズ(90/100/110等)
+  if(LETTER_SIZE_ORDER[s] !== undefined) return 100 + LETTER_SIZE_ORDER[s];
+  return 999;
+}
+function sortSizeRows(rows){
+  return [...rows].sort((a, b) => {
+    const sa = a['サイズ名'], sb = b['サイズ名'];
+    const catDiff = sizeCategoryRank(sa) - sizeCategoryRank(sb);
+    if(catDiff !== 0) return catDiff;
+    return sizeWithinRank(sa) - sizeWithinRank(sb);
+  });
+}
+
+function renderResults(code, bySupplier){
+  const wrap = document.getElementById('resultsWrap');
+  const metaEl = document.getElementById('resultMeta');
+  const supplierNames = Object.keys(bySupplier);
+
+  if(supplierNames.length === 0){
+    wrap.innerHTML = `<p class="empty">品番「${code}」に該当するデータが見つかりませんでした</p>`;
+    metaEl.textContent = '';
+    return;
+  }
+
+  metaEl.textContent = '';
+
+  wrap.innerHTML = supplierNames.map(s => {
+    const { rows } = bySupplier[s];
+
+    const colorNames = [...new Set(rows.map(r => r['カラー名']))];
+    const productName = rows.map(r => r['商品名']).find(n => n) || '';
+
+    const cards = colorNames.map(c => {
+      const rawColorRows = sortSizeRows(rows.filter(r => r['カラー名'] === c));
+
+      // 同じサイズが複数行ある場合は在庫数を合算して1つにまとめる
+      const merged = [];
+      rawColorRows.forEach(r => {
+        const existing = merged.find(m => m['サイズ名'] === r['サイズ名']);
+        if(existing){
+          const a = Number(existing['在庫数']) || 0;
+          const b = Number(r['在庫数']) || 0;
+          existing['在庫数'] = String(a + b);
+          if(!existing['入荷予定数'] && r['入荷予定数']) existing['入荷予定数'] = r['入荷予定数'];
+          if(!existing['入荷予定日'] && r['入荷予定日']) existing['入荷予定日'] = r['入荷予定日'];
+        } else {
+          merged.push({ ...r });
+        }
+      });
+      const colorRows = merged;
+
+      const headCells = colorRows.map(r => `<th>${r['サイズ名'] || '-'}</th>`).join('');
+      const bodyCells = colorRows.map(r => {
+        const st = cellStatus(r['在庫数']);
+        return `<td class="${st==='out' ? 'zero' : ''}">${formatNumber(r['在庫数'])}</td>`;
+      }).join('');
+      const hasAnyRestock = colorRows.some(r => r['入荷予定数'] && Number(String(r['入荷予定数']).replace(/,/g,'')) > 0);
+      const restockCells = hasAnyRestock ? colorRows.map(r => {
+        const qty = r['入荷予定数'];
+        const date = r['入荷予定日'];
+        const has = qty && Number(String(qty).replace(/,/g,'')) > 0;
+        return `<td>${has ? `<span class="restock-badge">入荷予定 ${formatNumber(qty)}${date ? ' / '+date : ''}</span>` : ''}</td>`;
+      }).join('') : '';
+
+      return `
+        <div class="product-card">
+          <div class="product-head">
+            <div class="product-code">${code}</div>
+            <div class="product-color">${c || '(カラー不明)'}</div>
+          </div>
+          <div class="size-table-wrap">
+            <table class="size-table">
+              <thead><tr>${headCells}</tr></thead>
+              <tbody>
+                <tr>${bodyCells}</tr>
+                ${hasAnyRestock ? `<tr class="restock-row">${restockCells}</tr>` : ''}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }).join('');
+
+    const colorListText = colorNames.filter(Boolean).join(' ／ ');
+
+    return `
+      <div class="supplier-block">
+        <p class="supplier-title">${SUPPLIER_LABELS[s] || s}</p>
+        ${productName ? `<p class="product-name">${productName}</p>` : ''}
+        ${colorListText ? `<p class="color-list">カラー一覧: ${colorListText}</p>` : ''}
+        ${cards}
+      </div>`;
+  }).join('');
+}
+
+loadCodeCandidates();
+updateStorageModeStatus();
+updateLastUpdatedBadge();
+</script>
+
+</body>
+</html>
